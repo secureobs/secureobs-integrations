@@ -76,7 +76,8 @@ def run(
 
     raw = proc.stdout.strip()
     if not raw or raw == "[]":
-        return ScanResult(findings=[])
+        # No report at all is not proof that every file was linted.
+        return ScanResult(findings=[], incomplete=True)
 
     try:
         files = json.loads(raw)
@@ -123,4 +124,5 @@ def run(
             )
 
     log.info("ESLint produced %d finding row(s)", len(findings))
-    return ScanResult(findings=findings)
+    incomplete = any(entry.get("fatalErrorCount") for entry in files if isinstance(entry, dict))
+    return ScanResult(findings=findings, incomplete=incomplete)

@@ -21,3 +21,5 @@ class ScanResult:
     # Non-fatal problems worth surfacing (e.g. one lockfile could not be parsed
     # while the others were scanned). Plain text, never tool output verbatim.
     warnings: list[str] = field(default_factory=list)
+    # The tool skipped or could not parse some input: absence of a finding then proves nothing.
+    incomplete: bool = False

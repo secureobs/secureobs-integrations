@@ -19,9 +19,8 @@ echo "  Syncing versions → v${VERSION} (major: v${MAJOR})"
 
 # ── code-templates.ts ────────────────────────────────────────────────────────
 if [[ -f "$CODE_TEMPLATES" ]]; then
-    sedi "s/^export const SCANNER_IMAGE_TAG  = 'v[0-9]*';$/export const SCANNER_IMAGE_TAG  = 'v${MAJOR}';/" "$CODE_TEMPLATES"
     sedi "s/^export const INTEGRATIONS_TAG   = 'v[^']*';$/export const INTEGRATIONS_TAG   = 'v${MAJOR}';/" "$CODE_TEMPLATES"
-    echo "  ✔ code-templates.ts  →  SCANNER_IMAGE_TAG=v${MAJOR}  INTEGRATIONS_TAG=v${MAJOR}"
+    echo "  ✔ code-templates.ts  →  INTEGRATIONS_TAG=v${MAJOR}"
 else
     echo "  ⚠ code-templates.ts not found — skipping"
 fi
@@ -39,11 +38,7 @@ fi
 # cannot rewrite it anyway — GITHUB_TOKEN cannot push changes to files under
 # .github/workflows/.
 
-# features.component.ts is intentionally excluded: its YAML examples are now
-# computed at runtime from IntegrationsVersionService.currentTag() so there
-# are no hardcoded version strings left to patch.
-
 # ── changelog.data.ts ────────────────────────────────────────────────────────
-node "$REPO_ROOT/Scripts/generate-changelog.js"
+node "$REPO_ROOT/Scripts/generate-changelog.js" "$@"
 
 echo "  Version sync complete."

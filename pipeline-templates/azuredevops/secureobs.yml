@@ -5,7 +5,7 @@ parameters:
   type: string
 - name: imageTag
   type: string
-  default: 'v1'
+  default: 'latest'
 - name: failOnBlocking
   type: boolean
   default: true
@@ -38,6 +38,7 @@ stages:
       vmImage: 'ubuntu-latest'
     steps:
     - checkout: self
+      fetchDepth: 0
     - script: |
         # Fail fast (clearer than a downstream 401) when the key is empty or
         # still the unexpanded macro literal — i.e. the SECUREOBS_API_KEY secret
@@ -49,8 +50,9 @@ stages:
             exit 1
             ;;
         esac
-        docker run --rm \
+        docker run --rm --pull=always \
           -v "$(Build.SourcesDirectory):/workspace" \
+          -e BUILD_SOURCEBRANCH \
           -e SECUREOBS_API_KEY \
           "secureobs/scanner:$SECUREOBS_IMAGE_TAG" \
           scan \
@@ -85,7 +87,7 @@ stages:
             exit 1
             ;;
         esac
-        docker run --rm \
+        docker run --rm --pull=always \
           -e SECUREOBS_API_KEY \
           -e SYSTEM_ACCESSTOKEN="$SYSTEM_ACCESSTOKEN" \
           -e SYSTEM_PULLREQUEST_PULLREQUESTID="$SYSTEM_PULLREQUEST_PULLREQUESTID" \
@@ -136,7 +138,7 @@ stages:
             ;;
         esac
         set +e
-        docker run --rm \
+        docker run --rm --pull=always \
           -e SECUREOBS_API_KEY \
           "secureobs/scanner:$SECUREOBS_IMAGE_TAG" \
           gate \

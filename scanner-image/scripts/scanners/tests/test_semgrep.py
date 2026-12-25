@@ -69,3 +69,21 @@ def test_non_success_exit_is_failure(monkeypatch):
     runner(monkeypatch, '{"results":[]}', returncode=2, stderr="tool failed")
     with pytest.raises(RuntimeError, match="unexpected code 2.*tool failed"):
         semgrep.run("/workspace", "project", "run")
+
+
+@pytest.mark.parametrize("reason, incomplete", [
+    ("exceeded_size_limit", True),
+    ("semgrepignore_patterns_match", False),
+])
+def test_silently_skipped_files_make_the_scan_incomplete(monkeypatch, reason, incomplete):
+    report = {"results": [], "errors": [], "paths": {"skipped": [{"path": "big.py", "reason": reason}]}}
+
+    def run(command, **kwargs):
+        assert "--verbose" in command
+        with open(command[command.index("--output") + 1], "w", encoding="utf-8") as handle:
+            json.dump(report, handle)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", run)
+
+    assert semgrep.run("/workspace", "project", "run").incomplete is incomplete

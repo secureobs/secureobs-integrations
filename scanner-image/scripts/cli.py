@@ -7,6 +7,7 @@ import uuid
 from typing import Optional
 
 import config
+import scan_coverage
 import api_client
 import build_gate as gate_module
 import execution
@@ -235,11 +236,17 @@ def cmd_scan(args: argparse.Namespace) -> None:
 
         executions: list[execution.Execution] = []
         iac_checkov_failed = False
+        branch = scan_coverage.branch_name(getattr(args, "branch", None))
+        revision, ancestors = scan_coverage.revisions(_WORKSPACE)
+        report_evidence = {"branch": branch, "sourceRevision": revision, "ancestorRevisions": ancestors}
+        suppressions = scan_coverage.suppression_fingerprint(_WORKSPACE)
+        config_hashes: dict[str, str] = {}
         # Mark every active scanner as running first, so a scan that dies midway
         # leaves "running" (never "completed") behind for the gate to see.
         api_client.post_scan_executions(
             api_url, api_key, args.project_id, args.pipeline_run_id,
-            [execution.running(e["key"]).to_api() for e in active if isinstance(e.get("key"), str)])
+            [execution.running(e["key"]).to_api() for e in active if isinstance(e.get("key"), str)],
+            report_evidence)
 
         for entry in active:
             key = entry.get("key")
@@ -267,6 +274,8 @@ def cmd_scan(args: argparse.Namespace) -> None:
                         cfg["terraform_root"] = resolved_terraform_root
                     if resolved_plan_path is not None:
                         cfg["terraform_plan_json"] = resolved_plan_path
+                config_hashes[key] = scan_coverage.config_hash(
+                    api_client.SCANNER_IMAGE_VERSION, key, cfg, suppressions)
                 result = driver.runner(
                     _WORKSPACE, args.project_id, args.pipeline_run_id, cfg
                 )
@@ -290,6 +299,9 @@ def cmd_scan(args: argparse.Namespace) -> None:
                 continue
 
             row = execution.from_result(key, result)
+            # One Terraform root or plan is not the whole repository.
+            if key == "checkov" and (iac_only or plan_path or terraform_root is not None):
+                row.full_scan = False
             if result.skipped:
                 reason = result.skip_reason or "(no reason given)"
                 if result.exit_code is not None:
@@ -328,9 +340,11 @@ def cmd_scan(args: argparse.Namespace) -> None:
             executions.append(row)
 
         execution.print_summary(executions)
+        for row in executions:
+            row.config_hash = config_hashes.get(row.key)
         api_client.post_scan_executions(
             api_url, api_key, args.project_id, args.pipeline_run_id,
-            [e.to_api() for e in executions])
+            [e.to_api() for e in executions], report_evidence)
 
         if iac_checkov_failed and require_iac:
             log.error(

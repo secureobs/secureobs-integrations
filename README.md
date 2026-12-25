@@ -17,13 +17,13 @@ Everything that runs in the **customer's** CI/CD pipeline — as opposed to the 
 
 ## Quick reference
 
-**Docker image:** `secureobs/scanner:v1` — [Docker Hub](https://hub.docker.com/r/secureobs/scanner) · [README](scanner-image/README.md)
+**Docker image:** `secureobs/scanner:latest` — [Docker Hub](https://hub.docker.com/r/secureobs/scanner) · [README](scanner-image/README.md)
 
 **Azure DevOps (recommended):** paste the self-contained YAML generated on your project page — runs the image directly, needs only the `SECUREOBS_API_KEY` secret variable, no service connections. See [docs/quickstart-azure-devops.md](../docs/quickstart-azure-devops.md).
 
 **Azure DevOps (template variant):** extend from `pipeline-templates/azuredevops/secureobs.yml` via the `secureobs/secureobs-integrations` public mirror — requires a GitHub service connection named `SecureObs-GitHub` authorized for the pipeline. Declared parameters: `projectId`, `tenantId`, `imageTag`, `failOnBlocking` (passing anything else is a compile-time error in ADO).
 
-**GitHub Actions:** call `secureobs/secureobs-integrations/.github/workflows/secureobs.yml@v1` (or pin a specific `vX.Y.Z` tag). Declared inputs: `project-id`, `tenant-id`, `image-tag`, `fail-on-blocking`; secret: `api-key`.
+**GitHub Actions:** open the SecureObs repository compatibility preview for a policy-aware workflow. The `secureobs-policy.yml` reusable template accepts `project-id`, `tenant-id`, and the `api-key` secret. Reference its full published commit SHA or review and install the template under your own account. The legacy `secureobs.yml` interface remains available to existing callers.
 
 ---
 

@@ -73,7 +73,7 @@ def scan_env(monkeypatch):
     posted = {"status": [], "findings": []}
     monkeypatch.setenv("SECUREOBS_API_KEY", "key")
     monkeypatch.setattr(api_client, "post_scan_executions",
-                        lambda url, key, pid, rid, rows: posted["status"].append(rows) or True)
+                        lambda url, key, pid, rid, rows, evidence=None: posted["status"].append(rows) or True)
     monkeypatch.setattr(api_client, "post_findings",
                         lambda url, key, path, payload: posted["findings"].append(payload)
                         or {"ingested": len(payload), "deduplicated": 1})

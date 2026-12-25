@@ -285,7 +285,8 @@ def get_active_scanners(
 
 
 def post_scan_executions_checked(
-    api_url: str, api_key: str, project_id: str, pipeline_run_id: str, executions: list[dict]
+    api_url: str, api_key: str, project_id: str, pipeline_run_id: str, executions: list[dict],
+    evidence: dict | None = None,
 ) -> None:
     """Report per-scanner execution outcomes; raise ``ApiError`` on failure."""
     url = f"{api_url}/scan-executions"
@@ -294,6 +295,7 @@ def post_scan_executions_checked(
         "pipelineRunId": pipeline_run_id,
         "scannerImageVersion": SCANNER_IMAGE_VERSION,
         "executions": executions,
+        **(evidence or {}),
     }
     try:
         resp = _session(api_key).post(url, json=payload, timeout=30, verify=True)
@@ -307,7 +309,8 @@ def post_scan_executions_checked(
 
 
 def post_scan_executions(
-    api_url: str, api_key: str, project_id: str, pipeline_run_id: str, executions: list[dict]
+    api_url: str, api_key: str, project_id: str, pipeline_run_id: str, executions: list[dict],
+    evidence: dict | None = None,
 ) -> bool:
     """Best-effort wrapper: logs and returns False on failure.
 
@@ -317,7 +320,7 @@ def post_scan_executions(
     if not executions:
         return True
     try:
-        post_scan_executions_checked(api_url, api_key, project_id, pipeline_run_id, executions)
+        post_scan_executions_checked(api_url, api_key, project_id, pipeline_run_id, executions, evidence)
     except ApiError as exc:
         log.warning("Scanner execution status was not recorded: %s", exc)
         return False

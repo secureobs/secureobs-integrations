@@ -1,0 +1,79 @@
+name: SecureObs Security Scan
+
+on:
+  workflow_call:
+    inputs:
+      project-id:
+        required: true
+        type: string
+      tenant-id:
+        required: true
+        type: string
+    secrets:
+      api-key:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  secureobs:
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
+    timeout-minutes: 30
+    runs-on: "ubuntu-latest"
+    steps:
+      - name: Check out the exact revision with Git
+        id: source
+        shell: bash
+        env:
+          SECUREOBS_CHECKOUT_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SERVER_URL" == https://github.com && "$GITHUB_REPOSITORY" =~ ^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$ ]] || exit 1
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]] || exit 1
+          source=$(mktemp -d "$RUNNER_TEMP/secureobs-source.XXXXXXXX")
+          trap 'rm -rf -- "$source"' EXIT
+          export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_LFS_SKIP_SMUDGE=1
+          git init --quiet --template= "$source"
+          remote="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          auth=$(printf 'x-access-token:%s' "$SECUREOBS_CHECKOUT_TOKEN" | base64 | tr -d '\n')
+          printf '::add-mask::%s\n' "$auth"
+          GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0="http.$remote.extraheader" \
+            GIT_CONFIG_VALUE_0="Authorization: Basic $auth" GIT_CONFIG_KEY_1=http.followRedirects GIT_CONFIG_VALUE_1=false \
+            git -C "$source" fetch --no-tags --no-recurse-submodules --depth=1 "$remote" "$GITHUB_SHA"
+          unset SECUREOBS_CHECKOUT_TOKEN auth
+          git -C "$source" checkout --quiet --detach FETCH_HEAD
+          [[ "$(git -C "$source" rev-parse --verify HEAD)" == "$GITHUB_SHA" ]] || exit 1
+          printf 'path=%s\n' "$source" >> "$GITHUB_OUTPUT"
+          trap - EXIT
+      - name: Run SecureObs scan and gate
+        shell: bash
+        env:
+          SECUREOBS_API_KEY: "${{ secrets.api-key }}"
+          SECUREOBS_PROJECT_ID: "${{ inputs.project-id }}"
+          SECUREOBS_TENANT_ID: "${{ inputs.tenant-id }}"
+          SECUREOBS_SOURCE: "${{ steps.source.outputs.path }}"
+        run: |
+          set -euo pipefail
+          [[ "$(uname -s)-$(uname -m)" == Linux-x86_64 ]] || { echo 'SecureObs requires a Linux x86-64 Docker runner'; exit 1; }
+          revision=$(git -C "$SECUREOBS_SOURCE" rev-parse --verify HEAD)
+          [[ "$revision" == "$GITHUB_SHA" ]] || { echo 'SecureObs checkout revision mismatch'; exit 1; }
+          run_id="$revision-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          : "${SECUREOBS_API_KEY:?Configure the authorized SecureObs project key in your CI secret store}"
+          docker run --rm --cap-drop=ALL --security-opt=no-new-privileges -v "$SECUREOBS_SOURCE:/workspace:ro" \
+            -e GITHUB_REF -e BUILD_SOURCEBRANCH \
+            -e SECUREOBS_API_KEY 'docker.io/secureobs/scanner@sha256:83f97272260f2d1faf1acd05960fd975b44f9baa3fb1cf50adf4077e27f5892a' scan \
+            --project-id "$SECUREOBS_PROJECT_ID" --tenant-id "$SECUREOBS_TENANT_ID" \
+            --pipeline-run-id "$run_id" --source-revision "$revision"
+          docker run --rm --cap-drop=ALL --security-opt=no-new-privileges -e SECUREOBS_API_KEY 'docker.io/secureobs/scanner@sha256:83f97272260f2d1faf1acd05960fd975b44f9baa3fb1cf50adf4077e27f5892a' gate \
+            --project-id "$SECUREOBS_PROJECT_ID" --tenant-id "$SECUREOBS_TENANT_ID" --pipeline-run-id "$run_id"
+
+      - name: Remove temporary checkout
+        if: ${{ always() }}
+        shell: bash
+        env:
+          SECUREOBS_SOURCE: ${{ steps.source.outputs.path }}
+        run: |
+          if [[ "$SECUREOBS_SOURCE" == "$RUNNER_TEMP"/secureobs-source.* ]]; then
+            rm -rf -- "$SECUREOBS_SOURCE"
+          fi

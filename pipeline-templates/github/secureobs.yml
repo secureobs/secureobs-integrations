@@ -15,7 +15,7 @@ on:
         description: 'secureobs/scanner image tag'
         required: false
         type: string
-        default: 'v1'
+        default: 'latest'
       fail-on-blocking:
         description: 'Fail the pipeline if blocking findings are detected'
         required: false
@@ -55,8 +55,9 @@ jobs:
           echo "::error::SECUREOBS_API_KEY is empty. Pass it from the caller under secrets: as 'api-key: <your SECUREOBS_API_KEY secret>'. 'secrets: inherit' will not populate it."
           exit 1
         fi
-        docker run --rm \
+        docker run --rm --pull=always \
           -v "${{ github.workspace }}:/workspace" \
+          -e GITHUB_REF \
           -e SECUREOBS_API_KEY \
           secureobs/scanner:${{ inputs.image-tag }} \
           scan \
@@ -86,7 +87,7 @@ jobs:
           exit 1
         fi
         set +e
-        docker run --rm \
+        docker run --rm --pull=always \
           -e SECUREOBS_API_KEY \
           secureobs/scanner:${{ inputs.image-tag }} \
           gate \
@@ -138,7 +139,7 @@ jobs:
           echo "::error::SECUREOBS_API_KEY is empty. Pass it from the caller under secrets: as 'api-key: <your SECUREOBS_API_KEY secret>'. 'secrets: inherit' will not populate it."
           exit 1
         fi
-        docker run --rm \
+        docker run --rm --pull=always \
           -e SECUREOBS_API_KEY \
           -e GH_TOKEN="${{ secrets.GITHUB_TOKEN }}" \
           -e GITHUB_REPOSITORY="${{ github.repository }}" \

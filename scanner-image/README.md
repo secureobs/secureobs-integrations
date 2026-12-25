@@ -27,10 +27,10 @@ The orchestrator asks the SecureObs API at the start of every run which scanners
 ## Quick start
 
 ```bash
-docker run --rm \
+docker run --rm --pull=always \
   -v $(pwd):/workspace \
   -e SECUREOBS_API_KEY=your-key \
-  secureobs/scanner:v1 \
+  secureobs/scanner:latest \
   scan \
   --project-id your-project-id \
   --tenant-id your-tenant-id \
@@ -48,10 +48,10 @@ Semgrep must write a valid JSON report before a run can be considered clean. A m
 Runs the scanners that are currently enabled for `--project-id` against `/workspace`, then posts findings to SecureObs. The image fetches the enabled list from `GET /api/projects/{projectId}/scanners/active` at the start of every run, so toggling a scanner in the SecureObs dashboard takes effect on the next CI run with **zero pipeline-YAML edits**. If the API is unreachable, the orchestrator falls back to a built-in safe default (`semgrep` + `gitleaks`) so a degraded control plane never breaks the pipeline.
 
 ```bash
-docker run --rm \
+docker run --rm --pull=always \
   -v /path/to/code:/workspace \
   -e SECUREOBS_API_KEY=<key> \
-  secureobs/scanner:v1 \
+  secureobs/scanner:latest \
   scan \
   --project-id <project-id> \
   --tenant-id <tenant-id> \
@@ -80,9 +80,9 @@ Each run also reports a status per scanner to `POST /api/scan-executions` (runni
 Asks SecureObs for the gate decision for this pipeline run (`GET /api/projects/{projectId}/gate`) and prints the reasons and each scanner's status. Exits **0** when it passes, **3** when findings fail the project's policy, and **4** when a check the project requires did not complete (opt-in: *require every enabled scanner to complete*, *require an IAST report*). Against an older API without the decision endpoint it falls back to the previous blocking-findings check (exit 0 or 3).
 
 ```bash
-docker run --rm \
+docker run --rm --pull=always \
   -e SECUREOBS_API_KEY=<key> \
-  secureobs/scanner:v1 \
+  secureobs/scanner:latest \
   gate \
   --project-id <project-id> \
   --tenant-id <tenant-id> \
@@ -94,10 +94,10 @@ docker run --rm \
 Imports a SARIF 2.1.0 report produced by **your own** IAST agent during instrumented tests. SecureObs does not ship or run an agent. The report is validated (SARIF 2.1.0, a non-static tool, runtime evidence per result), sanitized locally (headers, cookies, bodies and parameters are never read; the request target is reduced to a templated path (scheme, host, credentials, query and fragment discarded)) and uploaded; the server sanitizes again. Imports are idempotent. Requires the IAST integration to be enabled for the project (Pro). Refused for fork pull requests it can detect (`SYSTEM_PULLREQUEST_ISFORK`, or a GitHub event payload mounted via `GITHUB_EVENT_PATH`); this is defense in depth — the CI job must keep secrets away from fork builds.
 
 ```bash
-docker run --rm \
+docker run --rm --pull=always \
   -v "$(pwd)/iast-report:/reports:ro" \
   -e SECUREOBS_API_KEY=<key> \
-  secureobs/scanner:v1 \
+  secureobs/scanner:latest \
   import-iast \
   --format sarif --provider sarif \
   --file /reports/iast.sarif \
@@ -113,14 +113,14 @@ docker run --rm \
 Posts or updates a single PR comment with the scan status. Detects existing SecureObs comments via an HTML marker and updates in place rather than creating duplicates.
 
 ```bash
-docker run --rm \
+docker run --rm --pull=always \
   -e SECUREOBS_API_KEY=<key> \
   -e SYSTEM_ACCESSTOKEN=<ado-token> \
   -e SYSTEM_PULLREQUEST_PULLREQUESTID=<pr-id> \
   -e BUILD_REPOSITORY_ID=<repo-id> \
   -e SYSTEM_TEAMPROJECT=<project> \
   -e SYSTEM_TEAMFOUNDATIONCOLLECTIONURI=<collection-uri> \
-  secureobs/scanner:v1 \
+  secureobs/scanner:latest \
   pr-comment \
   --project-id <project-id> \
   --tenant-id <tenant-id> \

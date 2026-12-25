@@ -8,6 +8,16 @@ from . import tool_output
 
 log = logging.getLogger(__name__)
 
+# Semgrep drops these files without reporting an error. Deliberate exclusions
+# (ignore files) are not listed: they are part of the configuration fingerprint.
+_UNANALYSED_REASONS = frozenset({
+    "exceeded_size_limit",
+    "analysis_failed_parser_or_internal_error",
+    "too_many_matches",
+    "minified",
+    "insufficient_permissions",
+})
+
 def run(
     source_dir: str,
     project_id: str,
@@ -29,7 +39,7 @@ def run(
         output_path = os.path.join(output_dir, "results.json")
         try:
             proc = subprocess.run(
-                ["semgrep", "scan", "--config", "p/ci", "--json", "--output", output_path, source_dir],
+                ["semgrep", "scan", "--config", "p/ci", "--json", "--verbose", "--output", output_path, source_dir],
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
@@ -80,4 +90,11 @@ def run(
             "pipelineRunId": pipeline_run_id,
         })
 
-    return ScanResult(findings=findings)
+    # Only reported with --verbose. A file that was not analysed proves nothing.
+    skipped = [
+        entry for entry in (data.get("paths") or {}).get("skipped", [])
+        if isinstance(entry, dict) and entry.get("reason") in _UNANALYSED_REASONS
+    ]
+    if skipped:
+        log.warning("Semgrep did not analyse %d file(s); fixed findings will not be closed from this scan", len(skipped))
+    return ScanResult(findings=findings, incomplete=bool(data.get("errors")) or bool(skipped))

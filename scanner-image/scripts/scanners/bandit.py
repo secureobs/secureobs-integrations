@@ -100,4 +100,4 @@ def run(
         )
 
     log.info("Bandit produced %d finding row(s)", len(findings))
-    return ScanResult(findings=findings)
+    return ScanResult(findings=findings, incomplete=bool(data.get("errors")))

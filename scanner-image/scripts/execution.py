@@ -60,6 +60,8 @@ class Execution:
     provider: str | None = None
     test_session: str | None = None
     warnings: list[str] = field(default_factory=list)
+    config_hash: str | None = None
+    full_scan: bool = False
 
     def to_api(self) -> dict:
         return {
@@ -71,6 +73,8 @@ class Execution:
             "detail": self.detail,
             "provider": self.provider,
             "testSession": self.test_session,
+            "configHash": self.config_hash,
+            "fullScan": self.full_scan,
         }
 
 
@@ -105,7 +109,7 @@ def from_result(key: str, result: ScanResult) -> Execution:
     reason = "no_supported_manifests" if result.sources_analyzed == 0 else None
     return Execution(key=key, status=status, finding_count=len(result.findings),
                      sources_analyzed=result.sources_analyzed, reason_code=reason,
-                     detail=detail, warnings=warnings)
+                     detail=detail, warnings=warnings, full_scan=not result.incomplete)
 
 
 def print_summary(rows: list[Execution]) -> None:

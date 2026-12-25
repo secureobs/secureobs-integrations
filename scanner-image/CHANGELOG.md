@@ -2,7 +2,15 @@
 
 ## Unreleased
 
+## v1.4.4 — 2026-12-25
+
+**Added (Scanning):** Scans report the branch, commit history and completeness of each scanner, the evidence SecureObs needs to mark findings fixed.
+
 ## v1.4.3 — 2026-11-08
+
+**Fix (OSV-Scanner Maven fallback):** When Maven transitive dependency resolution fails on `pom.xml` (exit `127` or `128`), OSV-Scanner retries with `--experimental-no-resolve` against dependencies declared directly in `pom.xml` and emits an explicit warning noting that transitive dependencies were not resolved.
+
+**Fix (OSV-Scanner diagnostics):** Improved lockfile failure reporting on OSV-Scanner exit `127` so unparseable files are listed explicitly instead of returning a generic error.
 
 ## v1.4.2 — 2026-10-30
 

@@ -249,4 +249,8 @@ def run(
         )
 
     log.info("Checkov produced %d finding row(s)", len(findings))
-    return ScanResult(findings=findings)
+    reports = data if isinstance(data, list) else [data]
+    incomplete = any(
+        (report.get("summary") or {}).get("parsing_errors")
+        for report in reports if isinstance(report, dict))
+    return ScanResult(findings=findings, incomplete=incomplete)
